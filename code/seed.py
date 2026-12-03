@@ -13,6 +13,7 @@ import db
 from auth import hash_password
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+PHOTOS = Path(__file__).with_name("photos")  # demo product photos, named by product code (BR001.jpg ...)
 
 # Demo logins, one per role (all share DEMO_PASSWORD). Shown in README.md.
 DEMO_PASSWORD = "Bakery2026!"
@@ -117,6 +118,15 @@ def reset_database():
         conn.close()
 
 
+def demo_photo(code):
+    """Resized JPEG bytes for a demo product, or None if there is no photo for it."""
+    path = next(PHOTOS.glob(f"{code}.*"), None) if PHOTOS.is_dir() else None
+    if path is None:
+        return None
+    from products import prepare_picture  # same resizing as pictures added in the app
+    return prepare_picture(path)
+
+
 def seed_demo_data():
     today = date.today()
     pw_hash = hash_password(DEMO_PASSWORD)  # hashed once, bcrypt is deliberately slow
@@ -149,9 +159,9 @@ def seed_demo_data():
         products = {}
         for code, name, category, description, price, stock in PRODUCTS:
             cur.execute(
-                "INSERT INTO products (product_code, name, category_id, description, price, stock_qty) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (code, name, categories[category], description, price, stock),
+                "INSERT INTO products (product_code, name, category_id, description, price, stock_qty, image) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (code, name, categories[category], description, price, stock, demo_photo(code)),
             )
             products[code] = cur.lastrowid
 
