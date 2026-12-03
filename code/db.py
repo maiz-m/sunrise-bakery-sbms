@@ -1,6 +1,7 @@
 """Database access shared by every SBMS module."""
 import os
 from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation
 
 import pymysql
 from pymysql.cursors import DictCursor
@@ -21,6 +22,27 @@ def db_name():
 
 class ValidationError(Exception):
     """Bad user input or a broken business rule. The message is shown to the user."""
+
+
+def parse_number(text, field, *, whole=False, allow_zero=False, allow_negative=False, places=3):
+    """Turn form text into a Decimal (or int if whole=True), or raise ValidationError naming the field."""
+    try:
+        value = Decimal(str(text).strip())
+    except InvalidOperation:
+        raise ValidationError(f"{field} must be a number.") from None
+    if not value.is_finite():
+        raise ValidationError(f"{field} must be a number.")
+    if whole and value != value.to_integral_value():
+        raise ValidationError(f"{field} must be a whole number.")
+    if value.as_tuple().exponent < -places:
+        raise ValidationError(f"{field} can have at most {places} decimal places.")
+    if value < 0 and not allow_negative:
+        raise ValidationError(f"{field} cannot be negative.")
+    if value == 0 and not allow_zero:
+        raise ValidationError(f"{field} must be more than zero.")
+    if abs(value) >= 10**9:
+        raise ValidationError(f"{field} is too large.")
+    return int(value) if whole else value
 
 
 def connect(database=True):

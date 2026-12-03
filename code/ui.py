@@ -25,7 +25,7 @@ def run_action(func, *args, success=None, **kwargs):
     except pymysql.err.IntegrityError:
         messagebox.showerror("Not saved", "This would duplicate an existing record or break a link to another record.")
     except pymysql.MySQLError as e:
-        messagebox.showerror("Database error", f"The change was not saved.\n\n{e}")
+        messagebox.showerror("Database error", f"Something went wrong with the database, so nothing was changed.\n\n{e}")
     else:
         if success:
             messagebox.showinfo("Done", success)
@@ -50,12 +50,13 @@ def make_table(parent, columns, height=12):
     return frame, tree
 
 
-def fill_table(tree, rows, keys, tag_for=None):
-    """Replace the table contents. Row iid is the first key, so selected_id() returns it."""
+def fill_table(tree, rows, id_key, tag_for=None):
+    """Replace the table contents, one row per dict. selected_id() returns the row's id_key value."""
     tree.delete(*tree.get_children())
     for row in rows:
-        tags = (tag_for(row),) if tag_for and tag_for(row) else ()
-        tree.insert("", "end", iid=str(row[keys[0]]), values=[row[k] if row[k] is not None else "" for k in keys], tags=tags)
+        tag = tag_for(row) if tag_for else None
+        values = ["" if row.get(k) is None else row[k] for k in tree["columns"]]
+        tree.insert("", "end", iid=str(row[id_key]), values=values, tags=(tag,) if tag else ())
 
 
 def selected_id(tree):
