@@ -97,6 +97,8 @@ def save_settings(admin, near_expiry_text):
 
 def audit_entries(user, date_from, date_to, action=None):
     require(user, "view_audit_log")
+    if date_from > date_to:
+        raise ValidationError("The 'From' date must be on or before the 'To' date.")
     params = [date_from, date_to]
     sql = ("SELECT a.audit_id, a.created_at, u.full_name AS user, a.action, a.table_name, a.record_id, a.details "
            "FROM audit_log a JOIN users u USING (user_id) WHERE DATE(a.created_at) BETWEEN %s AND %s")
