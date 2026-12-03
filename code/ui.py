@@ -4,6 +4,7 @@ from datetime import date
 from tkinter import font as tkfont, messagebox, ttk
 
 import pymysql
+from PIL import Image, ImageOps, ImageTk
 from tkcalendar import DateEntry
 
 from auth import PermissionDenied
@@ -68,6 +69,13 @@ def labelled(parent, text, widget, row, column=0):
     ttk.Label(parent, text=text).grid(row=row, column=column, sticky="w", **PAD)
     widget.grid(row=row, column=column + 1, sticky="we", **PAD)
     return widget
+
+
+def photo(data, width, height):
+    """Tk image from stored JPEG bytes, cropped to fill width x height. Keep a reference or Tk drops it."""
+    from io import BytesIO
+    with Image.open(BytesIO(data)) as img:
+        return ImageTk.PhotoImage(ImageOps.fit(img, (width, height)))
 
 
 def date_picker(parent, value=None):
