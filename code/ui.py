@@ -1,7 +1,7 @@
 """Small Tkinter helpers shared by every SBMS screen."""
 import tkinter as tk
 from datetime import date
-from tkinter import messagebox, ttk
+from tkinter import font as tkfont, messagebox, ttk
 
 import pymysql
 from tkcalendar import DateEntry
@@ -76,15 +76,54 @@ def date_picker(parent, value=None):
     return DateEntry(parent, date_pattern="yyyy-mm-dd", width=12, year=value.year, month=value.month, day=value.day)
 
 
+# Warm bakery palette used across the app
+BRAND = "#7A4B1F"
+BRAND_DARK = "#5E3815"
+BRAND_LIGHT = "#F3E6D6"
+TEXT = "#2B2622"
+MUTED = "#7A716A"
+BORDER = "#D9D1C7"
+ERROR = "#B3261E"
+WHITE = "#FFFFFF"
+
+
 def setup_style(root):
+    """clam is the built-in ttk theme whose colours can all be changed, so the app looks the same on every OS."""
     style = ttk.Style(root)
     style.theme_use("clam")
-    style.configure("Title.TLabel", font=("Helvetica", 20, "bold"), foreground="#7a4b1f")
-    style.configure("Heading.TLabel", font=("Helvetica", 13, "bold"))
-    style.configure("Muted.TLabel", foreground="#666666")
+    # change the default fonts themselves; option_add("*Font") would override every style's own font
+    for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
+        tkfont.nametofont(name).configure(family="Helvetica", size=11)
+    style.configure("Title.TLabel", font=("Helvetica", 20, "bold"), foreground=BRAND)
+    style.configure("Heading.TLabel", font=("Helvetica", 13, "bold"), foreground=TEXT)
+    style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Treeview", rowheight=24)
-    style.configure("Accent.TButton", font=("Helvetica", 11, "bold"))
-    root.option_add("*Font", ("Helvetica", 11))
+
+    # fields: light border that turns brand-coloured when focused
+    style.configure("TEntry", padding=6, bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER,
+                    fieldbackground=WHITE)
+    style.map("TEntry", bordercolor=[("focus", BRAND)], lightcolor=[("focus", BRAND)])
+
+    # main action button: filled brand colour
+    style.configure("Accent.TButton", font=("Helvetica", 11, "bold"), padding=(14, 8), foreground=WHITE,
+                    background=BRAND, bordercolor=BRAND, lightcolor=BRAND, darkcolor=BRAND, focuscolor=BRAND)
+    style.map("Accent.TButton", background=[("pressed", BRAND_DARK), ("active", BRAND_DARK)],
+              foreground=[("disabled", BORDER)])
+
+    # login screen
+    style.configure("Brand.TFrame", background=BRAND)
+    style.configure("BrandTitle.TLabel", background=BRAND, foreground=WHITE, font=("Helvetica", 26, "bold"))
+    style.configure("BrandText.TLabel", background=BRAND, foreground=BRAND_LIGHT, font=("Helvetica", 13))
+    style.configure("Form.TFrame", background=WHITE)
+    style.configure("Form.TLabel", background=WHITE, foreground=TEXT, font=("Helvetica", 11, "bold"))
+    style.configure("FormTitle.TLabel", background=WHITE, foreground=TEXT, font=("Helvetica", 22, "bold"))
+    style.configure("FormMuted.TLabel", background=WHITE, foreground=MUTED)
+    style.configure("Error.TLabel", background=WHITE, foreground=ERROR)
+    style.configure("Form.TCheckbutton", background=WHITE, foreground=MUTED, focuscolor=WHITE)
+    style.map("Form.TCheckbutton", background=[("active", WHITE)])
+    style.configure("Link.TButton", background=WHITE, foreground=BRAND, borderwidth=0, relief="flat",
+                    padding=0, font=("Helvetica", 11, "bold"), focuscolor=WHITE)
+    style.map("Link.TButton", background=[("active", WHITE)], foreground=[("active", BRAND_DARK)])
     return style
 
 
