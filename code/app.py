@@ -12,11 +12,11 @@ from ui import PAD, form_window, labelled, run_action, setup_style
 # (tab title, module, class, permission needed to see the tab)
 TABS = [
     ("Counter Sales", "sales", "SalesTab", "record_sale"),
+    ("Orders", "orders", "OrdersTab", "manage_orders"),
     ("Dashboard", "reports", "DashboardTab", "view_reports"),
     ("Products", "products", "ProductsTab", "view_products"),
     ("Inventory", "inventory", "InventoryTab", "view_inventory"),
     ("Production", "production", "ProductionTab", "view_production"),
-    ("Orders", "orders", "OrdersTab", "manage_orders"),
     ("Shop", "customer", "CustomerTab", "customer_portal"),
     ("Admin", "admin", "AdminTab", "manage_users"),
 ]
