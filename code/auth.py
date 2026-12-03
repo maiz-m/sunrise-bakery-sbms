@@ -50,9 +50,14 @@ def can(user, action):
 
 
 def require(user, action):
-    if not can(user, action):
+    # read the account again, so deactivating someone or changing their role takes effect at once,
+    # not only after they log out
+    account = query_one("SELECT role, is_active FROM users WHERE user_id = %s", (user["user_id"],))
+    if not account or not account["is_active"]:
+        raise PermissionDenied("Your account has been deactivated. Please log out and contact the administrator.")
+    if not can(account, action):
         raise PermissionDenied(
-            f"{ROLE_NAMES.get(user['role'], user['role'])} accounts are not allowed to do this."
+            f"{ROLE_NAMES.get(account['role'], account['role'])} accounts are not allowed to do this."
         )
 
 
@@ -60,7 +65,12 @@ def hash_password(password):
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
+MAX_PASSWORD_BYTES = 72  # bcrypt only reads this much and refuses longer input
+
+
 def check_password(password, password_hash):
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        return False  # could never have been saved, so it cannot match
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
@@ -90,6 +100,8 @@ def validate_new_login(username, password):
         raise ValidationError("Username must be 3-30 letters, numbers, dots or underscores.")
     if len(password) < 8 or password.isalpha() or password.isdigit():
         raise ValidationError("Password must be at least 8 characters and mix letters with numbers or symbols.")
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise ValidationError("Password is too long. Please use at most 72 characters.")
 
 
 def register_customer(full_name, phone, email, username, password):

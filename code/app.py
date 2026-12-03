@@ -7,7 +7,7 @@ import pymysql
 
 from auth import ROLE_NAMES, can, login, register_customer
 from db import ValidationError
-from ui import PAD, form_window, labelled, run_action, setup_style
+from ui import PAD, db_error_message, form_window, labelled, run_action, setup_style
 
 # (tab title, module, class, permission needed to see the tab)
 TABS = [
@@ -68,8 +68,8 @@ class LoginFrame(ttk.Frame):
             self.error.config(text=str(e))
             self.password.delete(0, "end")
             self.password.focus_set()
-        except pymysql.err.OperationalError:
-            self.error.config(text="Cannot reach the database. Please check that MySQL is running.")
+        except pymysql.err.OperationalError as e:
+            self.error.config(text=db_error_message(e))
         else:
             self.app.show_main(user)
 

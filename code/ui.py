@@ -13,6 +13,21 @@ from db import ValidationError
 PAD = {"padx": 6, "pady": 4}
 
 
+def db_error_message(e):
+    """Plain-English text for the MySQL errors a user can actually cause or fix."""
+    code, text = (e.args + ("",))[:2]
+    column = text.split("'")[1].replace("_", " ") if "'" in text else "value"
+    if code == 1406:
+        return f"The {column} is too long. Please shorten it."
+    if code == 1264:
+        return f"The {column} is too large."
+    if code == 1049:
+        return "The SBMS database has not been set up yet. Run 'python seed.py' first."
+    if isinstance(e, pymysql.err.OperationalError) and code >= 2000:  # client could not connect
+        return "Cannot reach the database. Please check that MySQL is running."
+    return f"Something went wrong with the database, so nothing was changed.\n\n{e}"
+
+
 def run_action(func, *args, success=None, **kwargs):
     """Run a button action and turn any failure into a clear message. Returns the result or None."""
     try:
@@ -21,8 +36,10 @@ def run_action(func, *args, success=None, **kwargs):
         messagebox.showwarning("Cannot complete", str(e))
     except PermissionDenied as e:
         messagebox.showerror("Access denied", str(e))
-    except pymysql.err.OperationalError:
-        messagebox.showerror("Database error", "Cannot reach the database. Please check that MySQL is running.")
+    except pymysql.err.DataError as e:  # the database refused a value too long or too large for its column
+        messagebox.showwarning("Cannot complete", db_error_message(e))
+    except pymysql.err.OperationalError as e:
+        messagebox.showerror("Database error", db_error_message(e))
     except pymysql.err.IntegrityError:
         messagebox.showerror("Not saved", "This would duplicate an existing record or break a link to another record.")
     except pymysql.MySQLError as e:
