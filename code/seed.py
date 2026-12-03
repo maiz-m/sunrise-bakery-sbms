@@ -3,8 +3,10 @@
 Usage:  python seed.py          (asks before wiping an existing database)
         python seed.py --yes    (no prompt)
 """
+import random
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import db
@@ -191,16 +193,133 @@ def seed_demo_data():
                     (ingredient_id, cur.lastrowid, qty, users["store"]),
                 )
 
+        recipes = {}
         for code, (yield_qty, items) in RECIPES.items():
             cur.execute(
                 "INSERT INTO recipes (product_id, standard_yield) VALUES (%s, %s)", (products[code], yield_qty)
             )
-            recipe_id = cur.lastrowid
+            recipe_id = recipes[code] = cur.lastrowid
             for ing_code, qty in items:
                 cur.execute(
                     "INSERT INTO recipe_ingredients (recipe_id, ingredient_id, quantity) VALUES (%s, %s, %s)",
                     (recipe_id, ingredients[ing_code], qty),
                 )
+
+        seed_history(cur, users, products, recipes, suppliers, ingredients)
+
+
+def seed_history(cur, users, products, recipes, suppliers, ingredients):
+    """60 days of past sales, production, orders and deliveries so the reports have something to show.
+
+    The stock levels set above are today's levels, i.e. what is left after this history.
+    A fixed random seed keeps the demo data the same every time.
+    """
+    rng = random.Random(2026)
+    today = date.today()
+    price = {code: Decimal(str(p)) for code, _, _, _, p, _ in PRODUCTS}
+    sellable = [code for code in price if code != "CK100"]
+
+    def at(day, hour, minute=0):
+        return datetime.combine(day, time(hour, minute))
+
+    def product_move(code, kind, qty, reason, user, when):
+        cur.execute("INSERT INTO stock_movements (product_id, movement_type, quantity, reason, user_id, created_at) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)", (products[code], kind, qty, reason, users[user], when))
+
+    for days_ago in range(60, 0, -1):
+        day = today - timedelta(days=days_ago)
+
+        # counter sales through the day
+        for _ in range(rng.randint(4, 9)):
+            when = at(day, rng.randint(8, 19), rng.choice([0, 15, 30, 45]))
+            lines = {code: rng.randint(1, 4) for code in rng.sample(sellable, rng.randint(1, 3))}
+            total = sum(price[c] * q for c, q in lines.items())
+            cur.execute("INSERT INTO sales (sale_datetime, staff_id, total, payment_method) VALUES (%s,%s,%s,%s)",
+                        (when, users["cashier"], total, rng.choice(["Cash", "Cash", "Card", "Other"])))
+            sale_id = cur.lastrowid
+            for code, qty in lines.items():
+                cur.execute("INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES (%s,%s,%s,%s)",
+                            (sale_id, products[code], qty, price[code]))
+                product_move(code, "sale", -qty, f"Counter sale #{sale_id}", "cashier", when)
+
+        # early-morning production: (product, planned, every n days)
+        for code, planned, every in (("BR001", 20, 1), ("PS001", 24, 2), ("CK001", 4, 3), ("BS001", 10, 4)):
+            if days_ago % every:
+                continue
+            actual = planned - rng.randint(0, max(1, planned // 8))  # small shortfalls, scaled to batch size
+            waste = rng.randint(0, max(1, actual // 10))
+            cur.execute("INSERT INTO production_batches (product_id, recipe_id, production_date, planned_qty, actual_qty, "
+                        "waste_qty, staff_id, status, created_by, created_at, completed_at) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,'Completed',%s,%s,%s)",
+                        (products[code], recipes[code], day, planned, actual, waste, users["baker"], users["manager"],
+                         at(day - timedelta(days=1), 16), at(day, 6)))
+            reason = f"Production batch #{cur.lastrowid}"
+            product_move(code, "production_output", actual, reason, "baker", at(day, 6))
+            if waste:
+                product_move(code, "waste", -waste, reason, "baker", at(day, 6))
+
+    # today's plan, not baked yet
+    for code, planned in (("BR001", 20), ("CK002", 4)):
+        cur.execute("INSERT INTO production_batches (product_id, recipe_id, production_date, planned_qty, staff_id, "
+                    "created_by) VALUES (%s,%s,%s,%s,%s,%s)",
+                    (products[code], recipes[code], today, planned, users["baker"], users["manager"]))
+
+    # customer orders: past ones collected or cancelled, upcoming ones at each open status
+    cur.execute("SELECT customer_id FROM customers ORDER BY customer_id")
+    customers = [r["customer_id"] for r in cur.fetchall()]
+    orders = []
+    for n in range(12):
+        collect = at(today - timedelta(days=rng.randint(1, 30)), rng.choice([10, 12, 15, 17]))
+        orders.append((collect, "Cancelled" if n in (3, 8) else "Collected", n % 4 == 0))
+    for days_ahead, status in ((1, "Received"), (1, "Confirmed"), (2, "In Preparation"), (3, "Ready for Collection")):
+        orders.append((at(today + timedelta(days=days_ahead), 11), status, status == "Received"))
+    orders.sort()
+    for n, (collect, status, special) in enumerate(orders, start=1):
+        lines = {"CK100": 1} if special else {c: rng.randint(1, 6) for c in rng.sample(sellable, rng.randint(1, 2))}
+        ordered = min(collect - timedelta(days=2), datetime.now() - timedelta(hours=1))
+        prepared = status in ("Ready for Collection", "Collected")
+        cur.execute(
+            "INSERT INTO customer_orders (order_ref, customer_id, order_date, collection_datetime, total_cost, status, "
+            "is_special, cake_size, flavour, design_notes, instructions, preparation_confirmed, created_by) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (f"ORD{n:05d}", customers[n % len(customers)], ordered, collect,
+             sum(price[c] * q for c, q in lines.items()), status, special,
+             "8 inch" if special else "", "Chocolate" if special else "",
+             "White icing with gold stars" if special else "", "Write 'Happy Birthday Riza'" if special else "",
+             prepared, users["cashier"]))
+        order_id = cur.lastrowid
+        for code, qty in lines.items():
+            cur.execute("INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (%s,%s,%s,%s)",
+                        (order_id, products[code], qty, price[code]))
+            if prepared:
+                product_move(code, "order_collection", -qty, f"Set aside for order ORD{n:05d}", "cashier",
+                             collect - timedelta(hours=2))
+        if status == "Cancelled":
+            cur.execute("INSERT INTO audit_log (user_id, action, table_name, record_id, details, created_at) "
+                        "VALUES (%s,'order_cancelled','customer_orders',%s,%s,%s)",
+                        (users["manager"], order_id, f"ORD{n:05d} cancelled while Confirmed", ordered))
+
+    # weekly deliveries from earlier weeks, already used up
+    supplier_items = {"Island Flour Mills": ["ING001", "ING002", "ING007"], "Fresh Dairy Co": ["ING004", "ING005", "ING006"],
+                      "Sweet Supplies": ["ING003", "ING009", "ING010"]}
+    for week in range(7, 1, -1):
+        day = today - timedelta(days=7 * week)
+        supplier = list(supplier_items)[week % 3]
+        cur.execute("INSERT INTO ingredient_deliveries (supplier_id, delivery_date, reference, received_by, created_at) "
+                    "VALUES (%s,%s,%s,%s,%s)", (suppliers[supplier], day, f"INV-{day:%m%d}", users["store"], at(day, 9)))
+        delivery_id = cur.lastrowid
+        for code in supplier_items[supplier]:
+            qty = rng.choice([10, 20, 25, 30])
+            cur.execute("INSERT INTO ingredient_batches (ingredient_id, delivery_id, batch_number, qty_received, "
+                        "qty_remaining, expiry_date) VALUES (%s,%s,%s,%s,0,%s)",
+                        (ingredients[code], delivery_id, f"{code}-W{week}", qty, day + timedelta(days=30)))
+            cur.execute("INSERT INTO stock_movements (ingredient_id, ingredient_batch_id, movement_type, quantity, "
+                        "reason, user_id, created_at) VALUES (%s,%s,'delivery',%s,%s,%s,%s)",
+                        (ingredients[code], cur.lastrowid, qty, f"Delivery INV-{day:%m%d}", users["store"], at(day, 9)))
+
+    cur.execute("INSERT INTO audit_log (user_id, action, table_name, record_id, details, created_at) "
+                "VALUES (%s,'price_change','products',%s,'PS002: 16.00 -> 18.00',%s)",
+                (users["manager"], products["PS002"], at(today - timedelta(days=12), 9, 30)))
 
 
 def main():
