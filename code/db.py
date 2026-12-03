@@ -96,6 +96,16 @@ def audit(cur, user_id, action, table_name, record_id, details=""):
     )
 
 
+def next_code(table, column, prefix, digits=3):
+    """Next free code after the highest existing one with this prefix, e.g. ING011 -> ING012.
+
+    table and column are fixed names from our own code, never user input.
+    """
+    rows = query(f"SELECT {column} AS code FROM {table} WHERE {column} LIKE %s", (prefix + "%",))
+    numbers = [int(r["code"][len(prefix):]) for r in rows if r["code"][len(prefix):].isdigit()]
+    return f"{prefix}{max(numbers, default=0) + 1:0{digits}d}"
+
+
 def get_setting(key, default):
     row = query_one("SELECT setting_value FROM settings WHERE setting_key = %s", (key,))
     return row["setting_value"] if row else default
