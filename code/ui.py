@@ -79,7 +79,6 @@ def date_picker(parent, value=None):
 # Warm bakery palette used across the app
 BRAND = "#7A4B1F"
 BRAND_DARK = "#5E3815"
-BRAND_LIGHT = "#F3E6D6"
 TEXT = "#2B2622"
 MUTED = "#7A716A"
 BORDER = "#D9D1C7"
@@ -111,9 +110,6 @@ def setup_style(root):
               foreground=[("disabled", BORDER)])
 
     # login screen
-    style.configure("Brand.TFrame", background=BRAND)
-    style.configure("BrandTitle.TLabel", background=BRAND, foreground=WHITE, font=("Helvetica", 26, "bold"))
-    style.configure("BrandText.TLabel", background=BRAND, foreground=BRAND_LIGHT, font=("Helvetica", 13))
     style.configure("Form.TFrame", background=WHITE)
     style.configure("Form.TLabel", background=WHITE, foreground=TEXT, font=("Helvetica", 11, "bold"))
     style.configure("FormTitle.TLabel", background=WHITE, foreground=TEXT, font=("Helvetica", 22, "bold"))

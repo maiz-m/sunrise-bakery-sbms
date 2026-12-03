@@ -1,6 +1,5 @@
 """Sunrise Bakery Management System - start here: python app.py"""
 import importlib
-import math
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -8,7 +7,7 @@ import pymysql
 
 from auth import ROLE_NAMES, can, login, register_customer
 from db import ValidationError
-from ui import BRAND, BRAND_LIGHT, PAD, form_window, labelled, run_action, setup_style
+from ui import PAD, form_window, labelled, run_action, setup_style
 
 # (tab title, module, class, permission needed to see the tab)
 TABS = [
@@ -23,36 +22,13 @@ TABS = [
 ]
 
 
-def draw_logo(parent, size=120):
-    """A simple sunrise: half sun with rays over a horizon line."""
-    canvas = tk.Canvas(parent, width=size, height=size * 0.6, bg=BRAND, highlightthickness=0)
-    cx, cy, r = size / 2, size * 0.5, size * 0.22
-    for angle in range(0, 181, 30):  # rays
-        rad = math.radians(angle)
-        canvas.create_line(cx + math.cos(rad) * r * 1.35, cy - math.sin(rad) * r * 1.35,
-                           cx + math.cos(rad) * r * 1.8, cy - math.sin(rad) * r * 1.8,
-                           fill=BRAND_LIGHT, width=3, capstyle="round")
-    canvas.create_arc(cx - r, cy - r, cx + r, cy + r, start=0, extent=180, fill=BRAND_LIGHT, outline="")
-    canvas.create_line(size * 0.1, cy, size * 0.9, cy, fill=BRAND_LIGHT, width=3, capstyle="round")
-    return canvas
-
-
 class LoginFrame(ttk.Frame):
     def __init__(self, app):
         super().__init__(app, style="Form.TFrame")
         self.app = app
 
-        brand = ttk.Frame(self, style="Brand.TFrame", width=420)
-        brand.pack(side="left", fill="y")
-        brand.pack_propagate(False)
-        story = ttk.Frame(brand, style="Brand.TFrame")
-        story.place(relx=0.5, rely=0.45, anchor="center")
-        draw_logo(story).pack(pady=(0, 18))
-        ttk.Label(story, text="Sunrise Bakery", style="BrandTitle.TLabel").pack()
-        ttk.Label(story, text="Bakery Management System", style="BrandText.TLabel").pack(pady=(4, 0))
-
         form = ttk.Frame(self, style="Form.TFrame")
-        form.place(relx=0.62, rely=0.5, anchor="center")
+        form.place(relx=0.5, rely=0.5, anchor="center")
         ttk.Label(form, text="Welcome back", style="FormTitle.TLabel").pack(anchor="w")
         ttk.Label(form, text="Sign in to your account", style="FormMuted.TLabel").pack(anchor="w", pady=(2, 22))
 
