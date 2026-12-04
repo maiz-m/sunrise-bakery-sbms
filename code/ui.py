@@ -1,6 +1,7 @@
 """Small Tkinter helpers shared by every SBMS screen."""
 import tkinter as tk
 from datetime import date
+from decimal import Decimal
 from tkinter import font as tkfont, messagebox, ttk
 
 import pymysql
@@ -8,7 +9,7 @@ from PIL import Image, ImageOps, ImageTk
 from tkcalendar import Calendar
 
 from auth import PermissionDenied
-from db import ValidationError
+from db import ValidationError, show_qty
 
 PAD = {"padx": 6, "pady": 4}
 
@@ -68,12 +69,19 @@ def make_table(parent, columns, height=12):
     return frame, tree
 
 
+def cell_text(value):
+    """Quantities are stored with 3 decimals; show 180.000 as 180. Money (2 decimals) is left as it is."""
+    if isinstance(value, Decimal) and value.as_tuple().exponent == -3:
+        return show_qty(value)
+    return value
+
+
 def fill_table(tree, rows, id_key, tag_for=None):
     """Replace the table contents, one row per dict. selected_id() returns the row's id_key value."""
     tree.delete(*tree.get_children())
     for row in rows:
         tag = tag_for(row) if tag_for else None
-        values = ["" if row.get(k) is None else row[k] for k in tree["columns"]]
+        values = ["" if row.get(k) is None else cell_text(row[k]) for k in tree["columns"]]
         tree.insert("", "end", iid=str(row[id_key]), values=values, tags=(tag,) if tag else ())
 
 

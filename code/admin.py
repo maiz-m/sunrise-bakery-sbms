@@ -14,10 +14,13 @@ STAFF_ROLES = ["admin", "manager", "production", "sales", "inventory"]  # custom
 
 def list_users(user):
     require(user, "manage_users")
-    rows = query("SELECT user_id, username, full_name, role, is_active, created_at FROM users ORDER BY role, username")
+    rows = query("SELECT user_id, username, full_name, role, is_active, created_at, "
+                 "IF(locked_until > NOW(), locked_until, NULL) AS locked_until FROM users ORDER BY role, username")
     for r in rows:
         r["role_name"] = ROLE_NAMES[r["role"]]
         r["status"] = "Active" if r["is_active"] else "Deactivated"
+        if r["locked_until"]:  # a password reset unlocks it straight away
+            r["status"] = f"Locked until {r['locked_until']:%H:%M}"
     return rows
 
 
@@ -106,7 +109,7 @@ def audit_entries(user, date_from, date_to, action=None):
     if action:
         sql += " AND a.action = %s"
         params.append(action)
-    return query(sql + " ORDER BY a.audit_id DESC", params)
+    return query(sql + " ORDER BY a.created_at DESC, a.audit_id DESC", params)
 
 
 def audit_actions():

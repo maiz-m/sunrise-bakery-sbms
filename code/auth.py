@@ -76,6 +76,8 @@ def check_password(password, password_hash):
 
 MAX_FAILED_LOGINS = 5
 LOCK_MINUTES = 15
+LOGIN_FAILED = (f"Incorrect username or password. After {MAX_FAILED_LOGINS} wrong passwords in a row "
+                f"an account is locked for {LOCK_MINUTES} minutes.")
 
 
 def login(username, password):
@@ -89,14 +91,14 @@ def login(username, password):
         "FROM users WHERE username = %s",
         (username.strip(),),
     )
-    if row and row["minutes_left"] and row["minutes_left"] > 0:  # checked before the password, so guessing stops
-        raise ValidationError(f"This account is locked after {MAX_FAILED_LOGINS} wrong passwords. "
-                              f"Please try again in {int(row['minutes_left'])} minutes.")
-    # same message for unknown user and wrong password, so usernames can't be guessed
+    # one message for an unknown user, a wrong password and a locked account, so usernames can't be guessed;
+    # the lock is checked before the password, so guessing stops while it lasts
+    if row and row["minutes_left"] and row["minutes_left"] > 0:
+        raise ValidationError(LOGIN_FAILED)
     if not row or not check_password(password, row["password_hash"]):
         if row:
             record_failed_login(row["user_id"])
-        raise ValidationError("Incorrect username or password.")
+        raise ValidationError(LOGIN_FAILED)
     if not row["is_active"]:
         raise ValidationError("This account has been deactivated. Please contact the administrator.")
     if row["failed_logins"]:

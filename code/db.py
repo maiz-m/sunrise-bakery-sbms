@@ -87,6 +87,11 @@ def query_one(sql, params=None):
     return rows[0] if rows else None
 
 
+def show_qty(value):
+    """A stock quantity for people to read: 180.000 -> 180, 0.250 -> 0.25."""
+    return format(Decimal(value).normalize(), "f")
+
+
 def audit(cur, user_id, action, table_name, record_id, details=""):
     """Record an important change with the responsible user (timestamp is set by MySQL)."""
     cur.execute(

@@ -83,7 +83,7 @@ def ingredient_stock(user, status=None):
                  "WHERE b.ingredient_id = i.ingredient_id AND b.expiry_date >= CURDATE()), 0) AS usable_qty "
                  "FROM ingredients i LEFT JOIN suppliers s USING (supplier_id) ORDER BY i.name")
     for r in rows:
-        r["status"] = "Low stock" if r["current_qty"] <= r["reorder_level"] else "OK"
+        r["status"] = "Low stock" if r["usable_qty"] <= r["reorder_level"] else "OK"  # expired stock can't be used
     return [r for r in rows if not status or r["status"] == status]
 
 
