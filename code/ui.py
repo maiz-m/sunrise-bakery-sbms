@@ -5,7 +5,7 @@ from tkinter import font as tkfont, messagebox, ttk
 
 import pymysql
 from PIL import Image, ImageOps, ImageTk
-from tkcalendar import DateEntry
+from tkcalendar import Calendar
 
 from auth import PermissionDenied
 from db import ValidationError
@@ -95,10 +95,70 @@ def photo(data, width, height):
         return ImageTk.PhotoImage(ImageOps.fit(img, (width, height)))
 
 
+class DatePicker(ttk.Frame):
+    """A yyyy-mm-dd box with a button that opens a month calendar. get_date() returns a datetime.date.
+
+    tkcalendar's own DateEntry drops down a borderless window that ignores clicks on macOS with Tk 9,
+    so the calendar opens in a normal small window instead.
+    """
+
+    def __init__(self, parent, value):
+        super().__init__(parent)
+        self.value = value
+        self.entry = ttk.Entry(self, width=10)
+        self.entry.pack(side="left", fill="x", expand=True)
+        ttk.Button(self, text="\u25be", width=2, style="Date.TButton", command=self.open_calendar).pack(side="left")
+        self.entry.bind("<FocusOut>", lambda e: self.get_date())
+        self.entry.bind("<Return>", lambda e: self.get_date())
+        self.show()
+
+    def show(self):
+        self.entry.delete(0, "end")
+        self.entry.insert(0, self.value.isoformat())
+
+    def set_date(self, value):
+        changed = value != self.value
+        self.value = value
+        self.show()
+        if changed:
+            self.event_generate("<<DateEntrySelected>>")
+
+    def get_date(self):
+        """The typed date if it is a real yyyy-mm-dd date; otherwise put the last good date back."""
+        try:
+            self.set_date(date.fromisoformat(self.entry.get().strip()))
+        except ValueError:
+            self.bell()
+            self.show()
+        return self.value
+
+    def open_calendar(self):
+        day = self.get_date()
+        old_grab = self.grab_current()  # a form dialog may hold the grab; give it back afterwards
+        win = tk.Toplevel(self)
+        win.title("Choose a date")
+        win.transient(self.winfo_toplevel())
+        win.resizable(False, False)
+        cal = Calendar(win, selectmode="day", year=day.year, month=day.month, day=day.day,
+                       firstweekday="monday", showweeknumbers=False)
+        cal.pack(padx=8, pady=8)
+
+        def close(picked=None):
+            if picked:
+                self.set_date(picked)
+            win.destroy()
+            if old_grab:
+                old_grab.grab_set()
+
+        cal.bind("<<CalendarSelected>>", lambda e: close(cal.selection_get()))
+        win.protocol("WM_DELETE_WINDOW", close)
+        win.bind("<Escape>", lambda e: close())
+        win.geometry(f"+{self.winfo_rootx()}+{self.winfo_rooty() + self.winfo_height() + 4}")
+        win.after(50, win.grab_set)
+
+
 def date_picker(parent, value=None):
-    """Calendar drop-down; .get_date() returns a datetime.date."""
-    value = value or date.today()
-    return DateEntry(parent, date_pattern="yyyy-mm-dd", width=12, year=value.year, month=value.month, day=value.day)
+    return DatePicker(parent, value or date.today())
 
 
 # Warm bakery palette used across the app
@@ -122,6 +182,7 @@ def setup_style(root):
     style.configure("Heading.TLabel", font=("Helvetica", 13, "bold"), foreground=TEXT)
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Treeview", rowheight=24)
+    style.configure("Date.TButton", padding=(2, 2))  # the small calendar button beside each date box
 
     # fields: light border that turns brand-coloured when focused
     style.configure("TEntry", padding=6, bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER,
