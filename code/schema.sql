@@ -16,6 +16,8 @@ CREATE TABLE users (
     full_name     VARCHAR(100) NOT NULL,
     role          ENUM('admin','manager','production','sales','inventory','customer') NOT NULL,
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    failed_logins INT NOT NULL DEFAULT 0,   -- wrong passwords in a row
+    locked_until  DATETIME,                 -- set after MAX_FAILED_LOGINS, cleared by time or a password reset
     customer_id   INT UNIQUE,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(customer_id),

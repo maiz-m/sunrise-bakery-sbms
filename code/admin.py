@@ -76,7 +76,8 @@ def reset_password(admin, user_id, new_password):
         raise ValidationError("This account no longer exists.")
     validate_new_login(target["username"], new_password)
     with transaction() as cur:
-        cur.execute("UPDATE users SET password_hash = %s WHERE user_id = %s", (hash_password(new_password), user_id))
+        cur.execute("UPDATE users SET password_hash = %s, failed_logins = 0, locked_until = NULL WHERE user_id = %s",
+                    (hash_password(new_password), user_id))  # a reset also unlocks the account
         audit(cur, admin["user_id"], "password_reset", "users", user_id, target["username"])  # never the password
     return True
 

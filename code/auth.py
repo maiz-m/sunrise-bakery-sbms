@@ -3,7 +3,7 @@ import re
 
 import bcrypt
 
-from db import ValidationError, query_one, transaction
+from db import ValidationError, audit, query_one, transaction
 
 # What each role is allowed to do. Modules call require(user, action) before
 # any restricted change, so a hidden button is never the only protection.
@@ -74,20 +74,50 @@ def check_password(password, password_hash):
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+
+
 def login(username, password):
-    """Return the user as a dict, or raise ValidationError with one generic message."""
+    """Return the user as a dict, or raise ValidationError with one generic message.
+
+    Five wrong passwords in a row lock the account for 15 minutes, and the lock is audited.
+    """
     row = query_one(
-        "SELECT user_id, username, password_hash, full_name, role, is_active, customer_id "
+        "SELECT user_id, username, password_hash, full_name, role, is_active, customer_id, failed_logins, "
+        "CEIL(TIMESTAMPDIFF(SECOND, NOW(), locked_until) / 60) AS minutes_left "
         "FROM users WHERE username = %s",
         (username.strip(),),
     )
+    if row and row["minutes_left"] and row["minutes_left"] > 0:  # checked before the password, so guessing stops
+        raise ValidationError(f"This account is locked after {MAX_FAILED_LOGINS} wrong passwords. "
+                              f"Please try again in {int(row['minutes_left'])} minutes.")
     # same message for unknown user and wrong password, so usernames can't be guessed
     if not row or not check_password(password, row["password_hash"]):
+        if row:
+            record_failed_login(row["user_id"])
         raise ValidationError("Incorrect username or password.")
     if not row["is_active"]:
         raise ValidationError("This account has been deactivated. Please contact the administrator.")
-    del row["password_hash"]
+    if row["failed_logins"]:
+        with transaction() as cur:
+            cur.execute("UPDATE users SET failed_logins = 0 WHERE user_id = %s", (row["user_id"],))
+    for key in ("password_hash", "failed_logins", "minutes_left"):
+        del row[key]
     return row
+
+
+def record_failed_login(user_id):
+    with transaction() as cur:
+        cur.execute("SELECT username, failed_logins FROM users WHERE user_id = %s FOR UPDATE", (user_id,))
+        account = cur.fetchone()
+        if account["failed_logins"] + 1 < MAX_FAILED_LOGINS:
+            cur.execute("UPDATE users SET failed_logins = failed_logins + 1 WHERE user_id = %s", (user_id,))
+            return
+        cur.execute("UPDATE users SET failed_logins = 0, locked_until = NOW() + INTERVAL %s MINUTE "
+                    "WHERE user_id = %s", (LOCK_MINUTES, user_id))
+        audit(cur, user_id, "account_locked", "users", user_id,
+              f"{account['username']}: {MAX_FAILED_LOGINS} wrong passwords, locked for {LOCK_MINUTES} minutes")
 
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
