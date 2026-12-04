@@ -1,7 +1,12 @@
 """Sunrise Bakery Management System - start here: python app.py"""
 import importlib
+import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
+
+if tk.TkVersion < 8.6:  # Apple's built-in Python ships Tk 8.5, which opens blank black windows on current macOS
+    sys.exit(f"This Python ({sys.executable}) has Tk {tk.TkVersion}, which cannot draw the app's windows.\n"
+             "Install Python from python.org or Homebrew and use it instead (see README, Setup).")
 
 import pymysql
 

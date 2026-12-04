@@ -15,7 +15,8 @@ Built with Python 3, Tkinter and MySQL (PyMySQL driver). Passwords are hashed wi
 
 ## Setup
 
-1. Install Python 3.12+ and MySQL 8+, and start MySQL.
+1. Install Python 3.9+ with Tk 8.6 or newer (the python.org installer or Homebrew) and MySQL 8+, and start MySQL.
+   On a Mac, do not use the `python3` that comes with Xcode: its Tk 8.5 shows a blank black window.
 2. Create a virtual environment and install the packages:
 
    ```bash
