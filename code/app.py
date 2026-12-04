@@ -23,6 +23,7 @@ TABS = [
     ("Inventory", "inventory", "InventoryTab", "view_inventory"),
     ("Production", "production", "ProductionTab", "view_production"),
     ("Shop", "customer", "CustomerTab", "customer_portal"),
+    ("My orders", "customer", "MyOrdersTab", "customer_portal"),
     ("Admin", "admin", "AdminTab", "manage_users"),
 ]
 
